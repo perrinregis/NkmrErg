@@ -9,6 +9,7 @@ namespace NkmrErg.Web.Services
         Task<List<MyWhooshWorkout>> GetWorkoutsAsync();
         Task<MyWhooshWorkout?> GetWorkoutByIdAsync(string id);
         Task SaveWorkoutAsync(MyWhooshWorkout workout);
+        Task RenameWorkoutAsync(string id, string newName);
         Task DeleteWorkoutAsync(string id);
         Task<MyWhooshWorkout?> ImportFromJsonAsync(string jsonContent);
         Task<int> GetFtpAsync();
@@ -89,6 +90,20 @@ namespace NkmrErg.Web.Services
                 workouts.Add(workout);
             }
             await _localStorage.SetItemAsync(WorkoutsStorageKey, workouts);
+        }
+
+        public async Task RenameWorkoutAsync(string id, string newName)
+        {
+            var trimmed = newName?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed)) return;
+
+            var workouts = await GetWorkoutsAsync();
+            var workout = workouts.FirstOrDefault(w => w.Id == id);
+            if (workout != null)
+            {
+                workout.Name = trimmed;
+                await _localStorage.SetItemAsync(WorkoutsStorageKey, workouts);
+            }
         }
 
         public async Task DeleteWorkoutAsync(string id)
