@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using NkmrErg.Web.Models;
 
 namespace NkmrErg.Web.Services
@@ -103,7 +104,8 @@ namespace NkmrErg.Web.Services
             {
                 var options = new JsonSerializerOptions
                 {
-                    PropertyNameCaseInsensitive = true
+                    PropertyNameCaseInsensitive = true,
+                    NumberHandling = JsonNumberHandling.AllowReadingFromString
                 };
                 var workout = JsonSerializer.Deserialize<MyWhooshWorkout>(jsonContent, options);
                 if (workout != null && workout.WorkoutStepsArray.Count > 0)
