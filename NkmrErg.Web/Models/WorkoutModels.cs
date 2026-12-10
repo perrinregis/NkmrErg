@@ -100,4 +100,16 @@ namespace NkmrErg.Web.Models
         public int Time { get; set; }
         public string Message { get; set; } = "";
     }
+
+    public class VisualizerSettings
+    {
+        // "landscape3d" | "tron"
+        public string Mode { get; set; } = "landscape3d";
+        // "alpine" | "sunset" | "desert"
+        public string Environment { get; set; } = "alpine";
+        // "auto" | "eco" | "high"
+        public string Quality { get; set; } = "auto";
+        // "chase" | "firstperson"
+        public string CameraMode { get; set; } = "chase";
+    }
 }

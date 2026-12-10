@@ -47,10 +47,27 @@ else
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" />
                                 </svg>
                             </label>
-                            <ul tabindex="0" class="dropdown-content menu p-2 shadow-2xl bg-base-100 rounded-box w-52 z-[60] border border-base-content/10 text-xs">
+                            <ul tabindex="0" class="dropdown-content menu p-2 shadow-2xl bg-base-100 rounded-box w-56 z-[60] border border-base-content/10 text-xs">
                                 <li><a @onclick="ConfirmExit">🚪 Quitter la séance</a></li>
                                 <li><a @onclick="ForceLandscape">🖥️ Mode Plein écran</a></li>
-                                <li><a href="parametres" target="_blank">⚙️ Réglages & FTP</a></li>
+                                <li><a href="parametres" target="_blank">⚙️ Réglages &amp; FTP</a></li>
+                                <li class="menu-title pt-2 text-[10px] opacity-60">Visualisation</li>
+                                <li>
+                                    <a @onclick="ToggleVisualizerMode">
+                                        @(visualizerSettings.Mode == "landscape3d" ? "⚡ Passer en Tron 2D" : "🏔️ Passer en Paysage 3D")
+                                    </a>
+                                </li>
+                                @if (visualizerSettings.Mode == "landscape3d")
+                                {
+                                    <li>
+                                        <a @onclick="ToggleVisualizerCamera">
+                                            @(visualizerSettings.CameraMode == "chase" ? "👁️ Vue Guidon (1re pers.)" : "🚴 Vue Poursuite (3e pers.)")
+                                        </a>
+                                    </li>
+                                    <li><a @onclick='() => SetVisualizerEnvironment("alpine")'>@(visualizerSettings.Environment == "alpine" ? "✓ " : "")🏔️ Décor Alpin</a></li>
+                                    <li><a @onclick='() => SetVisualizerEnvironment("sunset")'>@(visualizerSettings.Environment == "sunset" ? "✓ " : "")🌅 Décor Soirée</a></li>
+                                    <li><a @onclick='() => SetVisualizerEnvironment("desert")'>@(visualizerSettings.Environment == "desert" ? "✓ " : "")🏜️ Décor Désert</a></li>
+                                }
                             </ul>
                         </div>
 
@@ -136,18 +153,60 @@ else
 
             <!-- 2. SCÈNE CENTRALE (Route & Messages Coaching) -->
             <div class="flex-1 flex flex-col justify-between p-3 relative overflow-hidden bg-[#05060f]">
-                <!-- Canvas Tron 3D Cyber Highway -->
-                <canvas id="tron-highway-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+                <!-- Conteneur Visualisation (Three.js 3D ou Canvas Tron 2D selon préférences) -->
+                <div id="workout-visualizer-container" class="absolute inset-0 w-full h-full pointer-events-none"></div>
 
-                <!-- EN HAUT : Badge discret de Zone (placé en haut pour dégager la perspective 3D) -->
-                <div class="z-10 flex justify-center w-full pointer-events-none">
+                <!-- EN HAUT : Pente / Zone / Switch rapide 3D-Tron -->
+                <div class="z-10 flex items-center justify-between gap-2 w-full pointer-events-none">
+                    <div class="min-w-[68px]">
+                        @if (visualizerSettings.Mode == "landscape3d")
+                        {
+                            var slopePct = GetDisplaySlopePercent(currentTargetRatio);
+                            var slopePrefix = slopePct >= 0 ? "▲ +" : "▼ ";
+                            var slopeClass = slopePct >= 11.0
+                                ? "text-red-400 border-red-400/40"
+                                : slopePct >= 6.0
+                                    ? "text-amber-300 border-amber-300/40"
+                                    : slopePct < -0.5
+                                        ? "text-emerald-300 border-emerald-300/30"
+                                        : "text-white/90 border-white/10";
+                            <div class="inline-flex items-center gap-1 select-none backdrop-blur-md bg-black/50 px-2.5 py-0.5 rounded-full border text-[11px] font-bold shadow @slopeClass">
+                                <span>@slopePrefix@slopePct.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)%</span>
+                            </div>
+                        }
+                    </div>
+
                     <div class="text-center select-none backdrop-blur-md bg-black/50 px-3 py-0.5 rounded-full border border-white/10 text-white/90 shadow-lg">
                         <span class="text-[11px] sm:text-xs font-bold tracking-wider uppercase">@currentStep?.GetZoneName(currentTargetRatio)</span>
                     </div>
+
+                    <div class="flex items-center gap-1 pointer-events-auto">
+                        @if (visualizerSettings.Mode == "landscape3d")
+                        {
+                            <button type="button"
+                                    class="btn btn-xs btn-ghost bg-black/45 hover:bg-black/70 text-white border border-white/15 rounded-full px-2"
+                                    @onclick="ToggleVisualizerCamera"
+                                    title="Changer de caméra">
+                                @(visualizerSettings.CameraMode == "chase" ? "🚴" : "👁️")
+                            </button>
+                        }
+                        <button type="button"
+                                class="btn btn-xs btn-ghost bg-black/45 hover:bg-black/70 text-white border border-white/15 rounded-full px-2.5 text-[11px]"
+                                @onclick="ToggleVisualizerMode"
+                                title="Basculer Paysage 3D / Tron 2D">
+                            @(visualizerSettings.Mode == "landscape3d" ? "🏔️ 3D" : "⚡ Tron")
+                        </button>
+                    </div>
                 </div>
 
-                <!-- AU CENTRE : Uniquement les messages de coaching alertes -->
-                <div class="z-10 flex flex-col items-center justify-center flex-1 pointer-events-none">
+                <!-- AU CENTRE : Messages de coaching et compte à rebours transition -->
+                <div class="z-10 flex flex-col items-center justify-center flex-1 gap-2 pointer-events-none">
+                    @if (visualizerSettings.Mode == "landscape3d" && isRunning && stepRemainingSeconds > 0 && stepRemainingSeconds <= 5 && nextStep != null)
+                    {
+                        <div class="backdrop-blur-md bg-black/65 px-4 py-1.5 rounded-full border border-white/25 text-white text-sm sm:text-base font-extrabold tracking-wide shadow-xl animate-pulse">
+                            ⏱️ Prochain palier dans @(stepRemainingSeconds)s
+                        </div>
+                    }
                     @if (!string.IsNullOrEmpty(activeMessage))
                     {
                         <div class="alert alert-info shadow-2xl py-3 px-5 max-w-lg text-center text-base sm:text-lg font-bold animate-bounce border-2 border-white/40 backdrop-blur-md bg-info/90 text-info-content pointer-events-auto">
@@ -406,6 +465,7 @@ else
     private MyWhooshWorkout? workout;
     private int userFtp = 175;
     private int intensityBias = 100;
+    private NkmrErg.Web.Models.VisualizerSettings visualizerSettings = new();
 
     // État
     private bool isRunning = false;
@@ -456,6 +516,7 @@ else
     {
         dotNetHelper = DotNetObjectReference.Create(this);
         userFtp = await WorkoutService.GetFtpAsync();
+        visualizerSettings = await WorkoutService.GetVisualizerSettingsAsync();
         workout = await WorkoutService.GetWorkoutByIdAsync(Id);
 
         if (workout != null && workout.WorkoutStepsArray.Count > 0)
@@ -473,15 +534,31 @@ else
             {
                 await JSRuntime.InvokeVoidAsync("workoutScreen.lockLandscape");
                 await JSRuntime.InvokeVoidAsync("workoutScreen.requestWakeLock");
-                await JSRuntime.InvokeVoidAsync("tronHighway.init", "tron-highway-canvas");
-                await UpdateTronHighway();
+                var activeMode = await JSRuntime.InvokeAsync<string>("workoutVisualizer.init", "workout-visualizer-container", visualizerSettings);
+                if (!string.IsNullOrEmpty(activeMode) && activeMode != visualizerSettings.Mode)
+                {
+                    visualizerSettings.Mode = activeMode;
+                    await InvokeAsync(StateHasChanged);
+                }
+                await UpdateVisualizer();
                 await JSRuntime.InvokeVoidAsync("workoutHost.init", dotNetHelper);
             }
             catch { }
         }
     }
 
-    private async Task UpdateTronHighway()
+    private static double GetDisplaySlopePercent(double targetRatio)
+    {
+        var r = Math.Clamp(targetRatio, 0.4, 1.8);
+        var delta = r - 0.72;
+        if (delta <= 0)
+        {
+            return Math.Round(Math.Clamp(delta * 14.0, -5.0, 0.0), 1);
+        }
+        return Math.Round(Math.Clamp(delta * 20.0 + Math.Pow(delta, 1.65) * 18.0, 0.0, 22.0), 1);
+    }
+
+    private async Task UpdateVisualizer()
     {
         if (workout == null) return;
         try
@@ -493,7 +570,83 @@ else
             var nextZoneHex = nextStep != null
                 ? nextStep.GetZoneColor(nextRatio)
                 : zoneHex;
-            await JSRuntime.InvokeVoidAsync("tronHighway.update", speedKmh, currentCadence, currentTargetRatio, currentPower, isRunning, zoneHex, currentTargetWatts, stepRemainingSeconds, nextRatio, nextZoneHex);
+
+            var upcomingSteps = new List<object>();
+            if (currentStep != null)
+            {
+                var currentEndRatio = (currentStep.IsRamp ? currentStep.EndPower : currentStep.Power) * (intensityBias / 100.0);
+                upcomingSteps.Add(new
+                {
+                    durationSec = Math.Max(0, stepRemainingSeconds),
+                    startRatio = currentTargetRatio,
+                    endRatio = currentEndRatio,
+                    colorHex = zoneHex
+                });
+
+                var steps = workout.WorkoutStepsArray;
+                for (int i = currentStepIndex + 1; i < steps.Count && upcomingSteps.Count < 6; i++)
+                {
+                    var s = steps[i];
+                    var sStart = (s.IsRamp ? s.StartPower : s.Power) * (intensityBias / 100.0);
+                    var sEnd = (s.IsRamp ? s.EndPower : s.Power) * (intensityBias / 100.0);
+                    upcomingSteps.Add(new
+                    {
+                        durationSec = s.Time,
+                        startRatio = sStart,
+                        endRatio = sEnd,
+                        colorHex = s.GetZoneColor(sStart)
+                    });
+                }
+            }
+
+            await JSRuntime.InvokeVoidAsync("workoutVisualizer.update", new
+            {
+                speedKmh,
+                cadence = currentCadence,
+                targetRatio = currentTargetRatio,
+                power = currentPower,
+                isRunning,
+                zoneColor = zoneHex,
+                targetWatts = currentTargetWatts,
+                remainingSeconds = stepRemainingSeconds,
+                nextRatio,
+                nextZoneColor = nextZoneHex,
+                upcomingSteps
+            });
+        }
+        catch { }
+    }
+
+    private async Task ToggleVisualizerMode()
+    {
+        visualizerSettings.Mode = visualizerSettings.Mode == "landscape3d" ? "tron" : "landscape3d";
+        await ApplyVisualizerSettingsAsync();
+    }
+
+    private async Task ToggleVisualizerCamera()
+    {
+        visualizerSettings.CameraMode = visualizerSettings.CameraMode == "chase" ? "firstperson" : "chase";
+        await ApplyVisualizerSettingsAsync();
+    }
+
+    private async Task SetVisualizerEnvironment(string environment)
+    {
+        visualizerSettings.Environment = environment;
+        await ApplyVisualizerSettingsAsync();
+    }
+
+    private async Task ApplyVisualizerSettingsAsync()
+    {
+        try
+        {
+            await WorkoutService.SetVisualizerSettingsAsync(visualizerSettings);
+            var activeMode = await JSRuntime.InvokeAsync<string>("workoutVisualizer.setSettings", visualizerSettings);
+            if (!string.IsNullOrEmpty(activeMode))
+            {
+                visualizerSettings.Mode = activeMode;
+            }
+            await UpdateVisualizer();
+            StateHasChanged();
         }
         catch { }
     }
@@ -532,7 +685,7 @@ else
         totalRemainingSeconds = Math.Max(0, workout.Time - totalElapsedSeconds);
 
         UpdateTargetPower(forceSendToTrainer: true);
-        _ = UpdateTronHighway();
+        _ = UpdateVisualizer();
         BroadcastStateToCompanion();
 
         _ = JSRuntime.InvokeVoidAsync("workoutScreen.scrollToActiveStep", $"step-row-{stepIndex}");
@@ -553,7 +706,7 @@ else
             {
                 _ = JSRuntime.InvokeAsync<bool>("trainerBluetooth.setTargetPower", currentTargetWatts);
             }
-            _ = UpdateTronHighway();
+            _ = UpdateVisualizer();
             BroadcastStateToCompanion();
         }
     }
@@ -573,7 +726,7 @@ else
         periodicTimer = new System.Threading.PeriodicTimer(TimeSpan.FromSeconds(1));
 
         UpdateTargetPower(forceSendToTrainer: true);
-        _ = UpdateTronHighway();
+        _ = UpdateVisualizer();
         BroadcastStateToCompanion();
 
         _ = RunWorkoutLoop(timerCts.Token);
@@ -585,7 +738,7 @@ else
         timerCts?.Cancel();
         periodicTimer?.Dispose();
         periodicTimer = null;
-        _ = UpdateTronHighway();
+        _ = UpdateVisualizer();
         BroadcastStateToCompanion();
 
         if (isBtConnected)
@@ -647,7 +800,7 @@ else
                 UpdateTargetPower(forceSendToTrainer: true);
             }
 
-            _ = UpdateTronHighway();
+            _ = UpdateVisualizer();
             BroadcastStateToCompanion();
             await InvokeAsync(StateHasChanged);
         }
@@ -686,7 +839,7 @@ else
     {
         intensityBias = Math.Clamp(value, 50, 150);
         UpdateTargetPower(forceSendToTrainer: true);
-        _ = UpdateTronHighway();
+        _ = UpdateVisualizer();
         BroadcastStateToCompanion();
         StateHasChanged();
     }
@@ -726,7 +879,7 @@ else
     public void UpdatePower(int power)
     {
         currentPower = power;
-        _ = UpdateTronHighway();
+        _ = UpdateVisualizer();
         BroadcastStateToCompanion();
         StateHasChanged();
     }
@@ -735,7 +888,7 @@ else
     public void UpdateCadence(int cadence)
     {
         currentCadence = cadence;
-        _ = UpdateTronHighway();
+        _ = UpdateVisualizer();
         BroadcastStateToCompanion();
         StateHasChanged();
     }
@@ -894,7 +1047,7 @@ else
         PauseWorkout();
         try
         {
-            await JSRuntime.InvokeVoidAsync("tronHighway.dispose");
+            await JSRuntime.InvokeVoidAsync("workoutVisualizer.dispose");
             await JSRuntime.InvokeVoidAsync("workoutHost.dispose");
             await JSRuntime.InvokeVoidAsync("workoutScreen.releaseWakeLock");
             await JSRuntime.InvokeVoidAsync("workoutScreen.unlockOrientation");
@@ -908,7 +1061,7 @@ else
         PauseWorkout();
         try
         {
-            _ = JSRuntime.InvokeVoidAsync("tronHighway.dispose");
+            _ = JSRuntime.InvokeVoidAsync("workoutVisualizer.dispose");
             _ = JSRuntime.InvokeVoidAsync("workoutHost.dispose");
             _ = JSRuntime.InvokeVoidAsync("workoutScreen.releaseWakeLock");
         }

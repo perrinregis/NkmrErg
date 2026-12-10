@@ -105,7 +105,107 @@
                 </div>
             </div>
         </details>
-        
+
+        <!-- Section Scène 3D & Visualisation -->
+        <div class="card bg-base-100 shadow-xl border border-base-300 mb-6">
+            <div class="card-body space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="card-title text-xl">🏔️ Scène d'entraînement</h3>
+                        <p class="text-sm opacity-70">Choisis le rendu pendant tes séances (le mode 3D charge uniquement si activé).</p>
+                    </div>
+                    @if (visualizerSaveMessageVisible)
+                    {
+                        <span class="badge badge-success gap-1 font-semibold">✅ Enregistré</span>
+                    }
+                </div>
+
+                <!-- Choix du moteur de visualisation -->
+                <div class="form-control">
+                    <label class="label"><span class="label-text font-semibold">Mode de visualisation</span></label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button type="button"
+                                class="btn btn-sm justify-start @(visualizerSettings.Mode == "landscape3d" ? "btn-primary" : "btn-outline")"
+                                @onclick='() => SetVisualizerMode("landscape3d")'>
+                            🏔️ Paysage 3D (pentes &amp; cycliste)
+                        </button>
+                        <button type="button"
+                                class="btn btn-sm justify-start @(visualizerSettings.Mode == "tron" ? "btn-primary" : "btn-outline")"
+                                @onclick='() => SetVisualizerMode("tron")'>
+                            ⚡ Route Tron 2D (ultra-léger)
+                        </button>
+                    </div>
+                </div>
+
+                @if (visualizerSettings.Mode == "landscape3d")
+                {
+                    <!-- Décor -->
+                    <div class="form-control">
+                        <label class="label"><span class="label-text font-semibold">Décor</span></label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.Environment == "alpine" ? "btn-secondary" : "btn-outline")"
+                                    @onclick='() => SetVisualizerEnvironment("alpine")'>
+                                🏔️ Alpin
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.Environment == "sunset" ? "btn-secondary" : "btn-outline")"
+                                    @onclick='() => SetVisualizerEnvironment("sunset")'>
+                                🌅 Soirée
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.Environment == "desert" ? "btn-secondary" : "btn-outline")"
+                                    @onclick='() => SetVisualizerEnvironment("desert")'>
+                                🏜️ Désert
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Caméra -->
+                    <div class="form-control">
+                        <label class="label"><span class="label-text font-semibold">Caméra</span></label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.CameraMode == "chase" ? "btn-accent" : "btn-outline")"
+                                    @onclick='() => SetVisualizerCamera("chase")'>
+                                🚴 Poursuite (3e pers.)
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.CameraMode == "firstperson" ? "btn-accent" : "btn-outline")"
+                                    @onclick='() => SetVisualizerCamera("firstperson")'>
+                                👁️ Guidon (1re pers.)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Qualité graphique -->
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-semibold">Qualité graphique</span>
+                            <span class="label-text-alt opacity-70">Adapter pour l'autonomie / Android</span>
+                        </label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.Quality == "eco" ? "btn-info" : "btn-outline")"
+                                    @onclick='() => SetVisualizerQuality("eco")'>
+                                🔋 Éco
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.Quality == "auto" ? "btn-info" : "btn-outline")"
+                                    @onclick='() => SetVisualizerQuality("auto")'>
+                                ⚖️ Auto
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm @(visualizerSettings.Quality == "high" ? "btn-info" : "btn-outline")"
+                                    @onclick='() => SetVisualizerQuality("high")'>
+                                ✨ Élevée
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
         <!-- Section Gestion des Données -->
         <div class="card bg-base-100 shadow-xl border border-base-300">
             <div class="card-body">
@@ -122,7 +222,9 @@
 @code {
     private int userFtp = 175;
     private bool saveMessageVisible = false;
+    private bool visualizerSaveMessageVisible = false;
     private string currentTheme = "dark";
+    private NkmrErg.Web.Models.VisualizerSettings visualizerSettings = new();
 
     private Dictionary<string, string> themes = new()
     {
@@ -143,8 +245,43 @@
         {
             userFtp = await WorkoutService.GetFtpAsync();
             currentTheme = await LocalStorage.GetItemAsync<string>("Theme") ?? "dark";
+            visualizerSettings = await WorkoutService.GetVisualizerSettingsAsync();
         }
         catch { }
+    }
+
+    private async Task SetVisualizerMode(string mode)
+    {
+        visualizerSettings.Mode = mode;
+        await SaveVisualizerSettingsAsync();
+    }
+
+    private async Task SetVisualizerEnvironment(string environment)
+    {
+        visualizerSettings.Environment = environment;
+        await SaveVisualizerSettingsAsync();
+    }
+
+    private async Task SetVisualizerCamera(string cameraMode)
+    {
+        visualizerSettings.CameraMode = cameraMode;
+        await SaveVisualizerSettingsAsync();
+    }
+
+    private async Task SetVisualizerQuality(string quality)
+    {
+        visualizerSettings.Quality = quality;
+        await SaveVisualizerSettingsAsync();
+    }
+
+    private async Task SaveVisualizerSettingsAsync()
+    {
+        await WorkoutService.SetVisualizerSettingsAsync(visualizerSettings);
+        visualizerSettings = await WorkoutService.GetVisualizerSettingsAsync();
+        visualizerSaveMessageVisible = true;
+        StateHasChanged();
+        await Task.Delay(1800);
+        visualizerSaveMessageVisible = false;
     }
 
     private void AdjustFtp(int delta)

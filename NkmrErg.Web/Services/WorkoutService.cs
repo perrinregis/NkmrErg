@@ -14,6 +14,8 @@ namespace NkmrErg.Web.Services
         Task<MyWhooshWorkout?> ImportFromJsonAsync(string jsonContent);
         Task<int> GetFtpAsync();
         Task SetFtpAsync(int ftp);
+        Task<VisualizerSettings> GetVisualizerSettingsAsync();
+        Task SetVisualizerSettingsAsync(VisualizerSettings settings);
         Task ResetToSampleWorkoutAsync();
     }
 
@@ -21,6 +23,7 @@ namespace NkmrErg.Web.Services
     {
         private const string WorkoutsStorageKey = "SavedWorkouts";
         private const string FtpStorageKey = "UserFTP";
+        private const string VisualizerSettingsKey = "VisualizerSettings";
         private readonly ILocalStorageService _localStorage;
 
         public WorkoutService(ILocalStorageService localStorage)
@@ -39,6 +42,36 @@ namespace NkmrErg.Web.Services
             if (ftp < 50) ftp = 50;
             if (ftp > 600) ftp = 600;
             await _localStorage.SetItemAsync(FtpStorageKey, ftp);
+        }
+
+        public async Task<VisualizerSettings> GetVisualizerSettingsAsync()
+        {
+            VisualizerSettings? stored = null;
+            try
+            {
+                stored = await _localStorage.GetItemAsync<VisualizerSettings>(VisualizerSettingsKey);
+            }
+            catch { }
+
+            return NormalizeVisualizerSettings(stored);
+        }
+
+        public async Task SetVisualizerSettingsAsync(VisualizerSettings settings)
+        {
+            var normalized = NormalizeVisualizerSettings(settings);
+            await _localStorage.SetItemAsync(VisualizerSettingsKey, normalized);
+        }
+
+        private static VisualizerSettings NormalizeVisualizerSettings(VisualizerSettings? s)
+        {
+            var result = s ?? new VisualizerSettings();
+
+            result.Mode = result.Mode is "landscape3d" or "tron" ? result.Mode : "landscape3d";
+            result.Environment = result.Environment is "alpine" or "sunset" or "desert" ? result.Environment : "alpine";
+            result.Quality = result.Quality is "auto" or "eco" or "high" ? result.Quality : "auto";
+            result.CameraMode = result.CameraMode is "chase" or "firstperson" ? result.CameraMode : "chase";
+
+            return result;
         }
 
         public async Task<List<MyWhooshWorkout>> GetWorkoutsAsync()
