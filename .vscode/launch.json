@@ -2,13 +2,31 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Déboguer Blazor WebAssembly",
-            "type": "blazorwasm",
+            "name": "1. Démarrer NkmrErg (http://localhost:5054)",
+            "type": "node-terminal",
             "request": "launch",
-            "cwd": "${workspaceFolder}/NkmrErg.Web",
+            "command": "dotnet run --project NkmrErg.Web/NkmrErg.Web.csproj",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "kill-debug",
+            "postDebugTask": "kill-debug"
+        },
+        {
+            "name": "2. Arrêter NkmrErg",
+            "type": "node-terminal",
+            "request": "launch",
+            "command": "exit",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "kill-debug"
+        },
+        {
+            "name": "3. Déboguer NkmrErg (Attacher Edge — points d'arrêt C#)",
+            "type": "msedge",
+            "request": "launch",
             "url": "http://localhost:5054",
-            "browser": "chrome",
-            "userDataDir": "${workspaceFolder}/.vscode/chrome-debug"
+            "webRoot": "${workspaceFolder}",
+            "userDataDir": "${workspaceFolder}/.vscode/edge-debug",
+            "inspectUri": "{wsProtocol}://{url.hostname}:{url.port}/_framework/debug/ws-proxy?browser={browserInspectUri}",
+            "timeout": 30000
         }
     ]
 }

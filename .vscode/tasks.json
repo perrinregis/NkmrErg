@@ -33,6 +33,24 @@
                     "endsPattern": "Now listening on:"
                 }
             }
+        },
+        {
+            "label": "kill-debug",
+            "type": "process",
+            "command": "powershell",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "Get-NetTCPConnection -LocalPort 5054 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -gt 0 } | ForEach-Object { $cur = $_; $depth = 0; while ($cur -gt 0 -and $depth -lt 5) { $depth++; $p = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $cur) -ErrorAction SilentlyContinue; Stop-Process -Id $cur -Force -ErrorAction SilentlyContinue; if ($p -and $p.ParentProcessId -gt 0) { $pp = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $p.ParentProcessId) -ErrorAction SilentlyContinue; if ($pp -and $pp.Name -eq 'dotnet.exe') { $cur = $pp.ProcessId } else { $cur = 0 } } else { $cur = 0 } } }; Get-Process -Name 'NkmrErg.Web' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { ($_.Name -eq 'dotnet.exe' -and $_.CommandLine -match 'NkmrErg\\.Web|blazor-devserver|BrowserDebugHost') -or ($_.Name -eq 'chrome.exe' -and $_.CommandLine -match 'chrome-debug|vscode-chrome-debug-userdatadir') -or ($_.Name -eq 'msedge.exe' -and $_.CommandLine -match 'edge-debug|vscode-edge-debug-userdatadir') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 300; exit 0"
+            ],
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "silent",
+                "panel": "shared",
+                "close": true
+            }
         }
     ]
 }
