@@ -257,6 +257,12 @@
     private string manualHostId = "";
     private string errorMessage = "";
 
+    // Mémorisation / reconnexion automatique
+    private const string RemoteHostStorageKey = "nkmrRemoteHostId";
+    private bool isAutoConnect = false;
+    private int autoRetryLeft = 0;
+    private bool disposed = false;
+
     private RemoteWorkoutState state = new();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -322,7 +328,24 @@
             }
             else
             {
-                _ = StartScanner();
+                // 4. Reconnexion automatique au dernier PC mémorisé (pas besoin de rescanner)
+                string? savedHostId = null;
+                try
+                {
+                    savedHostId = await JSRuntime.InvokeAsync<string?>("localStorage.getItem", RemoteHostStorageKey);
+                }
+                catch { }
+
+                if (!string.IsNullOrWhiteSpace(savedHostId))
+                {
+                    manualHostId = savedHostId.Replace("nkmr-", "");
+                    targetHostId = savedHostId;
+                    await ConnectToHost(targetHostId, isAuto: true, autoRetries: 2);
+                }
+                else
+                {
+                    _ = StartScanner();
+                }
             }
         }
     }
@@ -409,9 +432,12 @@
         return "nkmr-" + raw;
     }
 
-    private async Task ConnectToHost(string hostId)
+    private async Task ConnectToHost(string hostId, bool isAuto = false, int autoRetries = 0)
     {
-        errorMessage = "";
+        if (disposed) return;
+        isAutoConnect = isAuto;
+        autoRetryLeft = autoRetries;
+        if (!isAuto) errorMessage = "";
         isConnecting = true;
         StateHasChanged();
         try
@@ -441,30 +467,75 @@
     }
 
     [JSInvokable]
-    public void OnConnectedToHost()
+    public async Task OnConnectedToHost()
     {
         _ = StopScanner();
         isConnected = true;
         isConnecting = false;
+        isAutoConnect = false;
+        autoRetryLeft = 0;
         errorMessage = "";
         StateHasChanged();
+
+        // Mémorise le PC pour se reconnecter automatiquement au retour sur la page
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("localStorage.setItem", RemoteHostStorageKey, targetHostId);
+        }
+        catch { }
     }
 
     [JSInvokable]
     public void OnDisconnectedFromHost()
     {
+        if (disposed) return;
         isConnected = false;
         isConnecting = false;
         errorMessage = "Déconnecté du PC. Tentative de reconnexion...";
         StateHasChanged();
+
+        // Reconnexion automatique (le PC a peut-être juste rechargé ou changé de séance)
+        _ = RetryConnectLater(5);
     }
 
     [JSInvokable]
-    public void OnRemoteError(string error)
+    public async Task OnRemoteError(string error)
     {
+        if (disposed || isConnected) return;
         isConnecting = false;
+
+        if (isAutoConnect && autoRetryLeft > 0)
+        {
+            errorMessage = "Reconnexion au PC en cours...";
+            StateHasChanged();
+            await RetryConnectLater(autoRetryLeft - 1);
+            return;
+        }
+
+        if (isAutoConnect)
+        {
+            // Le PC mémorisé n'est plus joignable : on l'oublie et on repasse au scan
+            isAutoConnect = false;
+            try
+            {
+                await JSRuntime.InvokeVoidAsync("localStorage.removeItem", RemoteHostStorageKey);
+            }
+            catch { }
+            errorMessage = "Aucune séance active sur le PC mémorisé. Scannez le QR Code affiché sur le PC.";
+            StateHasChanged();
+            _ = StartScanner();
+            return;
+        }
+
         errorMessage = error;
         StateHasChanged();
+    }
+
+    private async Task RetryConnectLater(int retriesLeft)
+    {
+        await Task.Delay(3000);
+        if (disposed || isConnected || string.IsNullOrEmpty(targetHostId)) return;
+        await ConnectToHost(targetHostId, isAuto: true, autoRetries: retriesLeft);
     }
 
     [JSInvokable]
@@ -510,6 +581,7 @@
 
     public void Dispose()
     {
+        disposed = true;
         _ = StopScanner();
         try
         {

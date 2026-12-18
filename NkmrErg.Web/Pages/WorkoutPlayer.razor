@@ -948,6 +948,17 @@ else
         isCompanionConnected = true;
         BroadcastStateToCompanion();
         await InvokeAsync(StateHasChanged);
+
+        // Fermeture automatique de la fenêtre QR Code dès qu'un smartphone est appairé
+        if (showRemoteModal)
+        {
+            await Task.Delay(1500); // laisse le temps de voir "Smartphone connecté"
+            if (isCompanionConnected)
+            {
+                showRemoteModal = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
     }
 
     [JSInvokable]

@@ -38,6 +38,16 @@ window.trainerBluetooth = window.wahooBluetooth = {
             return "Connecté avec succès (SIMULATEUR)";
         }
 
+        if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== 'function') {
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (isIOS) {
+                return "Bluetooth Web non supporté sur iPhone/iPad (Safari, Chrome iOS...). " +
+                       "Ouvrez l'application dans le navigateur « Bluefy » (App Store) pour vous connecter au home-trainer.";
+            }
+            return "Bluetooth Web non supporté par ce navigateur. Utilisez Chrome ou Edge (et une connexion HTTPS).";
+        }
+
         try {
             console.log("Requesting Bluetooth Device...");
             this.device = await navigator.bluetooth.requestDevice({
@@ -849,7 +859,14 @@ window.workoutHost = {
             return;
         }
 
-        const sessionPin = Math.floor(100000 + Math.random() * 900000).toString();
+        // PIN persistant : le même code est réutilisé d'une séance à l'autre,
+        // ce qui permet au smartphone de se reconnecter sans rescanner le QR Code.
+        let sessionPin = null;
+        try { sessionPin = localStorage.getItem('nkmrHostPin'); } catch (e) {}
+        if (!sessionPin || !/^\d{6}$/.test(sessionPin)) {
+            sessionPin = Math.floor(100000 + Math.random() * 900000).toString();
+            try { localStorage.setItem('nkmrHostPin', sessionPin); } catch (e) {}
+        }
         const hostId = "nkmr-" + sessionPin;
 
         try {
@@ -867,6 +884,7 @@ window.workoutHost = {
             });
 
             this.peer.on('open', (id) => {
+                this._idRetries = 0;
                 this.peerId = id;
                 const pin = id.replace('nkmr-', '');
                 const base = window.location.origin + window.location.pathname.replace(/\/workout-player.*/, '');
@@ -930,12 +948,21 @@ window.workoutHost = {
             this.peer.on('error', (err) => {
                 console.warn("Erreur PeerJS Host :", err);
                 if (err && err.type === 'unavailable-id') {
+                    // L'ID peut encore être réservé quelques secondes sur le serveur (rechargement de page).
+                    // On réessaie le même PIN, puis on en génère un nouveau si ça persiste.
+                    const host = window.workoutHost;
+                    host._idRetries = (host._idRetries || 0) + 1;
+                    if (host._idRetries > 5) {
+                        try { localStorage.removeItem('nkmrHostPin'); } catch (e) {}
+                        host._idRetries = 0;
+                    }
                     setTimeout(() => {
-                        window.workoutHost.peer = null;
-                        if (window.workoutHost.dotNetHelper) {
-                            window.workoutHost.init(window.workoutHost.dotNetHelper);
+                        try { if (host.peer) host.peer.destroy(); } catch (e) {}
+                        host.peer = null;
+                        if (host.dotNetHelper) {
+                            host.init(host.dotNetHelper);
                         }
-                    }, 500);
+                    }, 2000);
                 }
             });
         } catch (e) {
